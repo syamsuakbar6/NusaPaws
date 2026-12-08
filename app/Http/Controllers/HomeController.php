@@ -2,7 +2,15 @@
 
 namespace App\Http\Controllers;
 
-abstract class Controller
+use Illuminate\Contracts\View\View;
+
+class HomeController extends Controller
 {
-    //
+    /**
+     * Display the application home page.
+     */
+    public function index(): View
+    {
+        return view('welcome');
+    }
 }
