@@ -12,15 +12,22 @@
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="lg:col-span-2 grid gap-4 sm:grid-cols-2">
             @forelse ($services as $service)
-                <div class="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm flex flex-col justify-between">
+                <div class="overflow-hidden rounded-2xl border border-amber-100 bg-white shadow-sm flex flex-col justify-between">
                     <div>
-                        <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
-                            {{ $service->outlet?->name }}
-                        </span>
-                        <h2 class="mt-2.5 text-lg font-bold text-slate-900">{{ $service->name }}</h2>
-                        <p class="mt-1 text-sm text-slate-600">{{ $service->description }}</p>
+                        @if ($service->imageUrl())
+                            <img src="{{ $service->imageUrl() }}" alt="{{ $service->name }}" class="h-44 w-full object-cover">
+                        @else
+                            <div class="flex h-36 items-center justify-center bg-amber-50 text-4xl">🛁</div>
+                        @endif
+                        <div class="p-5">
+                            <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                                {{ $service->outlet?->name }}
+                            </span>
+                            <h2 class="mt-2.5 text-lg font-bold text-slate-900">{{ $service->name }}</h2>
+                            <p class="mt-1 text-sm text-slate-600">{{ $service->description }}</p>
+                        </div>
                     </div>
-                    <div class="mt-4 border-t border-slate-100 pt-3 flex items-center justify-between text-sm">
+                    <div class="border-t border-slate-100 px-5 py-3.5 flex items-center justify-between text-sm">
                         <span class="font-bold text-amber-700">Rp {{ number_format((float) $service->price, 0, ',', '.') }}</span>
                         <div class="flex items-center gap-2 text-xs text-slate-500">
                             @if ($service->reviews_count > 0)

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Services\MidtransService;
 use App\Services\OrderCheckoutService;
 use App\Services\PaymentService;
 use Illuminate\Contracts\View\View;
@@ -12,8 +13,10 @@ use Illuminate\Http\Request;
 
 class OrderController extends Controller
 {
-    public function __construct(protected OrderCheckoutService $checkoutService)
-    {
+    public function __construct(
+        protected OrderCheckoutService $checkoutService,
+        protected MidtransService $midtransService,
+    ) {
         //
     }
 
@@ -73,6 +76,16 @@ class OrderController extends Controller
         }
 
         $order->load(['items.product', 'items.review', 'payment']);
+
+        if (
+            $request->filled('order_id')
+            && $order->payment !== null
+            && $order->payment->gateway_provider === 'midtrans'
+            && $order->payment->payment_code === $request->query('order_id')
+        ) {
+            $this->midtransService->syncStatus($order->payment);
+            $order->refresh()->load(['items.product', 'items.review', 'payment']);
+        }
 
         return view('orders.show', [
             'order' => $order,

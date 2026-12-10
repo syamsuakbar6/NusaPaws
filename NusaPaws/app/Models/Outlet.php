@@ -2,17 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasImageUrl;
 use Database\Factories\OutletFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'address', 'operating_hours', 'phone', 'is_active'])]
+#[Fillable(['name', 'address', 'operating_hours', 'phone', 'image_path', 'is_active'])]
 class Outlet extends Model
 {
     /** @use HasFactory<OutletFactory> */
-    use HasFactory;
+    use HasFactory, HasImageUrl;
 
     /**
      * Get the attributes that should be cast.

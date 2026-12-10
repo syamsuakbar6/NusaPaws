@@ -8,6 +8,7 @@ use App\Models\Outlet;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class GroomingServiceController extends Controller
@@ -44,6 +45,10 @@ class GroomingServiceController extends Controller
         $validated['slug'] = $this->generateUniqueSlug($validated['name']);
         $validated['is_active'] = $request->boolean('is_active');
 
+        if ($request->hasFile('image')) {
+            $validated['image_path'] = $request->file('image')->store('grooming-services', 'public');
+        }
+
         GroomingService::query()->create($validated);
 
         return redirect()->route('admin.grooming-services.index')
@@ -71,6 +76,13 @@ class GroomingServiceController extends Controller
 
         if ($groomingService->name !== $validated['name']) {
             $validated['slug'] = $this->generateUniqueSlug($validated['name'], $groomingService->id);
+        }
+
+        if ($request->hasFile('image')) {
+            if ($groomingService->image_path !== null && Storage::disk('public')->exists($groomingService->image_path)) {
+                Storage::disk('public')->delete($groomingService->image_path);
+            }
+            $validated['image_path'] = $request->file('image')->store('grooming-services', 'public');
         }
 
         $groomingService->update($validated);
@@ -104,6 +116,7 @@ class GroomingServiceController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
             'price' => ['required', 'numeric', 'min:0'],
             'duration_minutes' => ['required', 'integer', 'min:15', 'max:480'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
     }
 

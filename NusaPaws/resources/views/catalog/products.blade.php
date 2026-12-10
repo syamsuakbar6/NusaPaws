@@ -34,8 +34,8 @@
         @forelse ($products as $product)
             <div class="flex flex-col justify-between rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">
                 <div>
-                    @if ($product->image_path)
-                        <img src="{{ asset('storage/'.$product->image_path) }}" alt="{{ $product->name }}" class="mb-4 h-44 w-full rounded-xl object-cover">
+                    @if ($product->imageUrl())
+                        <img src="{{ $product->imageUrl() }}" alt="{{ $product->name }}" class="mb-4 h-44 w-full rounded-xl object-cover">
                     @else
                         <div class="mb-4 flex h-36 items-center justify-center rounded-xl bg-amber-50 text-4xl">🛍️</div>
                     @endif

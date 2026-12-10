@@ -39,10 +39,23 @@ class DatabaseSchemaAndModelsTest extends TestCase
         $this->assertSame(1, User::query()->where('role', UserRole::Admin)->count());
         $this->assertSame(1, User::query()->where('role', UserRole::Customer)->count());
         $this->assertSame(1, Pet::query()->count());
-        $this->assertSame(1, Outlet::query()->count());
-        $this->assertSame(4, Product::query()->count());
-        $this->assertSame(3, GroomingService::query()->count());
+        $this->assertSame(3, Outlet::query()->count());
+        $this->assertSame(8, Product::query()->count());
+        $this->assertSame(5, GroomingService::query()->count());
         $this->assertSame(1, Article::query()->count());
+
+        $product = Product::query()->firstOrFail();
+        $service = GroomingService::query()->firstOrFail();
+        $outlet = Outlet::query()->firstOrFail();
+
+        $this->assertStringContainsString('/images/products/', (string) $product->imageUrl());
+        $this->assertStringContainsString('/images/grooming/', (string) $service->imageUrl());
+        $this->assertStringContainsString('/images/outlets/', (string) $outlet->imageUrl());
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('images/hero/hero-dog.jpg')
+            ->assertSee($product->name);
     }
 
     public function test_orders_payments_and_soft_deleted_product_relationships_work(): void

@@ -16,6 +16,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\GroomingBookingController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PetController;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/produk', [CatalogController::class, 'products'])->name('catalog.products');
 Route::get('/grooming', [CatalogController::class, 'grooming'])->name('catalog.grooming');
+Route::post('/midtrans/notification', [MidtransController::class, 'webhook'])->name('midtrans.webhook');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -72,6 +74,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('/pembayaran/{payment}/bukti', [PaymentController::class, 'uploadProof'])->name('payments.proof.upload');
     Route::get('/pembayaran/{payment}/bukti', [PaymentController::class, 'showProof'])->name('payments.proof.show');
+    Route::post('/pembayaran/{payment}/midtrans/token', [MidtransController::class, 'token'])->name('payments.midtrans.token');
+    Route::post('/pembayaran/{payment}/midtrans/sync', [MidtransController::class, 'sync'])->name('payments.midtrans.sync');
 
     Route::get('/pesanan/{order}/struk', [ReceiptController::class, 'order'])->name('receipts.order');
     Route::get('/booking-grooming/{booking}/struk', [ReceiptController::class, 'grooming'])->name('receipts.grooming');

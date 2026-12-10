@@ -13,6 +13,9 @@
         {{ $payment->payment_channel ? "({$payment->payment_channel})" : '' }}
         &bull; Nominal: <strong class="text-amber-700">Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</strong>
     </p>
+    @if ($payment->gateway_transaction_id)
+        <p class="text-[11px] font-mono text-indigo-700">ID Midtrans: {{ $payment->gateway_transaction_id }}</p>
+    @endif
 
     @if ($payment->proof_image_path)
         <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">

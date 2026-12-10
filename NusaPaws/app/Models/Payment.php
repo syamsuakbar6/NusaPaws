@@ -17,6 +17,10 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
     'payment_code',
     'payment_method',
     'payment_channel',
+    'gateway_provider',
+    'snap_token',
+    'gateway_transaction_id',
+    'gateway_payload',
     'amount',
     'status',
     'proof_image_path',
@@ -40,6 +44,7 @@ class Payment extends Model
         return [
             'amount' => 'decimal:2',
             'status' => PaymentStatus::class,
+            'gateway_payload' => 'array',
             'paid_at' => 'datetime',
             'verified_at' => 'datetime',
         ];

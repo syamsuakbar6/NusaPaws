@@ -124,6 +124,7 @@ class PaymentService
             $payment->update([
                 'payment_method' => $effectiveMethod,
                 'payment_channel' => $effectiveChannel,
+                'gateway_provider' => 'manual',
                 'proof_image_path' => $storedPath,
                 'status' => PaymentStatus::AwaitingVerification,
                 'rejection_reason' => null,
@@ -149,15 +150,9 @@ class PaymentService
             return $payment->fresh(['user', 'payable']);
         });
 
-        $payableCode = match (true) {
-            $updatedPayment->payable instanceof Order => $updatedPayment->payable->order_code,
-            $updatedPayment->payable instanceof GroomingBooking => $updatedPayment->payable->booking_code,
-            default => $updatedPayment->payment_code,
-        };
-
         NewAdminActivityNotification::notifyAdmins(
             title: 'Bukti Pembayaran Diunggah',
-            message: "{$updatedPayment->user?->name} mengunggah bukti bayar untuk {$payableCode}",
+            message: "{$updatedPayment->user?->name} mengunggah bukti bayar untuk {$this->resolvePayableCode($updatedPayment)}",
             code: $updatedPayment->payment_code,
             activityType: 'payment_proof',
             url: route('admin.payments.index'),
@@ -168,7 +163,7 @@ class PaymentService
     }
 
     /**
-     * Approve a payment and automatically advance the payable order or booking status.
+     * Approve a manual payment and automatically advance the payable order or booking status.
      *
      * @throws ValidationException
      */
@@ -180,14 +175,110 @@ class PaymentService
             ]);
         }
 
-        return DB::transaction(function () use ($payment, $admin): Payment {
+        return $this->markPayableAsPaid($payment, $admin);
+    }
+
+    /**
+     * Mark a payment as paid from an automated payment gateway callback or status sync.
+     *
+     * @param  array<string, mixed>  $gatewayPayload
+     */
+    public function markPaidFromGateway(
+        Payment $payment,
+        ?string $transactionId = null,
+        array $gatewayPayload = [],
+        ?string $gatewayChannel = null,
+    ): Payment {
+        if ($payment->status === PaymentStatus::Paid) {
+            return $payment->fresh(['user', 'payable']);
+        }
+
+        $updated = $this->markPayableAsPaid(
+            payment: $payment,
+            verifier: null,
+            extraPaymentAttributes: [
+                'payment_method' => 'midtrans',
+                'payment_channel' => $gatewayChannel ?: ($payment->payment_channel ?: 'Snap'),
+                'gateway_provider' => 'midtrans',
+                'gateway_transaction_id' => $transactionId ?? $payment->gateway_transaction_id,
+                'gateway_payload' => $gatewayPayload !== [] ? $gatewayPayload : $payment->gateway_payload,
+            ],
+        );
+
+        NewAdminActivityNotification::notifyAdmins(
+            title: 'Pembayaran Midtrans Lunas',
+            message: "{$updated->user?->name} melunasi {$this->resolvePayableCode($updated)} via Midtrans",
+            code: $updated->payment_code,
+            activityType: 'payment_settled',
+            url: route('admin.payments.index'),
+            amount: (float) $updated->amount,
+        );
+
+        return $updated;
+    }
+
+    /**
+     * Reject a manual payment proof so the customer can re-upload a valid proof.
+     *
+     * @throws ValidationException
+     */
+    public function reject(Payment $payment, User $admin, string $reason): Payment
+    {
+        if ($payment->status === PaymentStatus::Paid) {
+            throw ValidationException::withMessages([
+                'payment' => 'Pembayaran yang sudah lunas tidak dapat ditolak.',
+            ]);
+        }
+
+        return $this->markPayableAsRejected($payment, $reason, $admin);
+    }
+
+    /**
+     * Mark a payment as rejected/expired from payment gateway response.
+     *
+     * @param  array<string, mixed>  $gatewayPayload
+     */
+    public function markRejectedFromGateway(
+        Payment $payment,
+        string $reason,
+        ?string $transactionId = null,
+        array $gatewayPayload = [],
+    ): Payment {
+        if ($payment->status === PaymentStatus::Paid) {
+            return $payment->fresh(['user', 'payable']);
+        }
+
+        return $this->markPayableAsRejected(
+            payment: $payment,
+            reason: $reason,
+            verifier: null,
+            extraPaymentAttributes: [
+                'gateway_provider' => 'midtrans',
+                'gateway_transaction_id' => $transactionId ?? $payment->gateway_transaction_id,
+                'gateway_payload' => $gatewayPayload !== [] ? $gatewayPayload : $payment->gateway_payload,
+            ],
+        );
+    }
+
+    /**
+     * Shared transactional transition to mark a payment as Paid and update its Order or GroomingBooking.
+     *
+     * @param  array<string, mixed>  $extraPaymentAttributes
+     */
+    protected function markPayableAsPaid(
+        Payment $payment,
+        ?User $verifier = null,
+        array $extraPaymentAttributes = [],
+    ): Payment {
+        return DB::transaction(function () use ($payment, $verifier, $extraPaymentAttributes): Payment {
             $paidAt = $payment->paid_at ?? now();
 
             $payment->update([
+                ...$extraPaymentAttributes,
                 'status' => PaymentStatus::Paid,
                 'rejection_reason' => null,
                 'paid_at' => $paidAt,
-                'verified_by' => $admin->id,
+                'verified_by' => $verifier?->id,
                 'verified_at' => now(),
             ]);
 
@@ -205,28 +296,27 @@ class PaymentService
                 ]);
             }
 
-            return $payment->fresh();
+            return $payment->fresh(['user', 'payable']);
         });
     }
 
     /**
-     * Reject a payment proof so the customer can re-upload a valid proof.
+     * Shared transactional transition to mark a payment as Rejected and revert its payable to PendingPayment.
      *
-     * @throws ValidationException
+     * @param  array<string, mixed>  $extraPaymentAttributes
      */
-    public function reject(Payment $payment, User $admin, string $reason): Payment
-    {
-        if ($payment->status === PaymentStatus::Paid) {
-            throw ValidationException::withMessages([
-                'payment' => 'Pembayaran yang sudah lunas tidak dapat ditolak.',
-            ]);
-        }
-
-        return DB::transaction(function () use ($payment, $admin, $reason): Payment {
+    protected function markPayableAsRejected(
+        Payment $payment,
+        string $reason,
+        ?User $verifier = null,
+        array $extraPaymentAttributes = [],
+    ): Payment {
+        return DB::transaction(function () use ($payment, $reason, $verifier, $extraPaymentAttributes): Payment {
             $payment->update([
+                ...$extraPaymentAttributes,
                 'status' => PaymentStatus::Rejected,
                 'rejection_reason' => $reason,
-                'verified_by' => $admin->id,
+                'verified_by' => $verifier?->id,
                 'verified_at' => now(),
             ]);
 
@@ -242,7 +332,19 @@ class PaymentService
                 ]);
             }
 
-            return $payment->fresh();
+            return $payment->fresh(['user', 'payable']);
         });
+    }
+
+    /**
+     * Resolve the display code of a payment's owning Order or GroomingBooking.
+     */
+    protected function resolvePayableCode(Payment $payment): string
+    {
+        return match (true) {
+            $payment->payable instanceof Order => $payment->payable->order_code,
+            $payment->payable instanceof GroomingBooking => $payment->payable->booking_code,
+            default => $payment->payment_code,
+        };
     }
 }

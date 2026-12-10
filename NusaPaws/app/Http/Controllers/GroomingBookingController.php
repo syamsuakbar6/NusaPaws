@@ -9,6 +9,7 @@ use App\Models\GroomingService;
 use App\Models\Payment;
 use App\Models\Pet;
 use App\Notifications\NewAdminActivityNotification;
+use App\Services\MidtransService;
 use App\Services\PaymentService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +20,11 @@ use Illuminate\Validation\ValidationException;
 
 class GroomingBookingController extends Controller
 {
+    public function __construct(protected MidtransService $midtransService)
+    {
+        //
+    }
+
     /**
      * Display the authenticated customer's grooming bookings.
      */
@@ -133,6 +139,16 @@ class GroomingBookingController extends Controller
         }
 
         $booking->load(['pet', 'outlet', 'service', 'payment', 'review']);
+
+        if (
+            $request->filled('order_id')
+            && $booking->payment !== null
+            && $booking->payment->gateway_provider === 'midtrans'
+            && $booking->payment->payment_code === $request->query('order_id')
+        ) {
+            $this->midtransService->syncStatus($booking->payment);
+            $booking->refresh()->load(['pet', 'outlet', 'service', 'payment', 'review']);
+        }
 
         return view('grooming.show', [
             'booking' => $booking,

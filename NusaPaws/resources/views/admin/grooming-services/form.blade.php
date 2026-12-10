@@ -12,6 +12,7 @@
     <form
         method="POST"
         action="{{ $service->exists ? route('admin.grooming-services.update', $service) : route('admin.grooming-services.store') }}"
+        enctype="multipart/form-data"
         class="rounded-2xl border border-amber-100 bg-white p-6 shadow-sm space-y-4"
     >
         @csrf
@@ -47,6 +48,11 @@
         <div>
             <label for="description" class="mb-1 block text-sm font-medium text-slate-700">Deskripsi</label>
             <textarea id="description" name="description" rows="3" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">{{ old('description', $service->description) }}</textarea>
+        </div>
+
+        <div>
+            <label for="image" class="mb-1 block text-sm font-medium text-slate-700">Foto Layanan Grooming (Opsional)</label>
+            <input id="image" name="image" type="file" accept="image/*" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
         </div>
 
         <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
